@@ -124,6 +124,16 @@ class Kate_And_Toms_Get_In_Touch_Public {
 	}
 
 	/**
+	 * Google Ads click ID capture (#517). Small and dependency-free, on every page,
+	 * so a click ID is saved wherever the visitor lands.
+	 */
+	public function enqueue_click_id_script() {
+
+		wp_enqueue_script( $this->plugin_name . '-click-ids', plugin_dir_url( __FILE__ ) . 'js/kate-and-toms-click-ids.js', array(), $this->version, true );
+
+	}
+
+	/**
 	 * Call back function for the hook 'kateandtoms_get_in_touch'.
 	 *
 	 * @author  Elliott Richmond <elliott@squareonemd.co.uk>
@@ -415,10 +425,14 @@ class Kate_And_Toms_Get_In_Touch_Public {
 			$api_url .= '&phone='.urlencode('222222');
 			$api_url .= '&source='.urlencode('Enquire from website');
 			$api_url .= '&propertyids='.$property_id;
+			$enquiry_source = 'enquire';
 		} else {
 			$api_url .= '&phone='.urlencode('333333');
 			$api_url .= '&source='.urlencode('Get In Touch');
+			$enquiry_source = 'get-in-touch';
 		}
+		// Adds the Google Ads click ID, if any, so staff can see it in iPro (#517).
+		$message = apply_filters( 'kateandtoms_enquiry_comments', $message, $enquiry_source );
 		$api_url .= '&comments='.urlencode($message);
 		$api_url .= '&createdate='.date('Y-m-d',strtotime('now'));
 
@@ -451,8 +465,13 @@ class Kate_And_Toms_Get_In_Touch_Public {
 			$sent_mail = wp_mail('report@kateandtoms.com', 'Enquiry or Get In Touch Error via Kate & Toms', $message);
 			$sent_mail = wp_mail('elliott@squareonemd.co.uk', 'Enquiry or Get In Touch Error via Kate & Toms', $message);
 		}
-	
+
+		// Record it in the Enquiries screen (#517). Logged even if iPro rejected it,
+		// so an ad-attributed enquiry isn't lost while staff re-enter it by hand.
+		do_action( 'kateandtoms_enquiry_submitted', $post_data, isset( $mail['Id'] ) ? (string) $mail['Id'] : '', $enquiry_source );
+
 		wp_redirect('/thank-you/');
+		exit;
 
 	}
 
@@ -565,6 +584,7 @@ class Kate_And_Toms_Get_In_Touch_Public {
 		$api_url .= '&natureofstay='.urlencode($post_data['nature-of-stay']);
 		$api_url .= '&source='.urlencode('Book Now');
 		$api_url .= '&propertyids='.$property_id;
+		$message = apply_filters( 'kateandtoms_enquiry_comments', $message, 'book-now' );
 		$api_url .= '&comments='.urlencode($message);
 		$api_url .= '&createdate='.date('Y-m-d',strtotime('now'));
 		
@@ -598,7 +618,10 @@ class Kate_And_Toms_Get_In_Touch_Public {
 			$sent_mail = wp_mail('elliott@squareonemd.co.uk', 'Book Now Error via Kate & Toms', $message);
 		}
 
+		do_action( 'kateandtoms_enquiry_submitted', $post_data, isset( $mail['Id'] ) ? (string) $mail['Id'] : '', 'book-now' );
+
 		wp_redirect('/thank-you/');
+		exit;
 
 	}
 
