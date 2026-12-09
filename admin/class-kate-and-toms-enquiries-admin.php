@@ -276,14 +276,6 @@ class Kate_And_Toms_Enquiries_Admin {
 			$fields['booked_at'] = null;
 		}
 
-		// A changed booking needs exporting again.
-		$money = function ( $amount ) {
-			return null === $amount ? '' : number_format( (float) $amount, 2, '.', '' );
-		};
-		if ( $fields['booked_at'] !== $item['booked_at'] || $money( $value ) !== $money( $item['booking_value'] ) ) {
-			$fields['booking_exported_at'] = null;
-		}
-
 		$notice = 'saved';
 		if ( 'booked' === $status && null === $value ) {
 			$notice = 'saved_no_value';
@@ -324,13 +316,6 @@ class Kate_And_Toms_Enquiries_Admin {
 				<?php wp_nonce_field( 'kt_enquiries_export' ); ?>
 				<table class="form-table" role="presentation">
 					<tr>
-						<th><?php esc_html_e( 'Conversions', 'kate-and-toms-get-in-touch' ); ?></th>
-						<td>
-							<label><input type="radio" name="type" value="enquiry" checked> <?php esc_html_e( 'Enquiries (named by the form they came from)', 'kate-and-toms-get-in-touch' ); ?></label><br>
-							<label><input type="radio" name="type" value="booking"> <?php esc_html_e( 'Bookings (enquiries marked booked, with their value)', 'kate-and-toms-get-in-touch' ); ?></label>
-						</td>
-					</tr>
-					<tr>
 						<th><?php esc_html_e( 'Date range (optional)', 'kate-and-toms-get-in-touch' ); ?></th>
 						<td>
 							<input type="date" name="from" aria-label="<?php esc_attr_e( 'From', 'kate-and-toms-get-in-touch' ); ?>">
@@ -363,10 +348,6 @@ class Kate_And_Toms_Enquiries_Admin {
 							<td><input class="regular-text" id="kt-name-<?php echo esc_attr( $key ); ?>" name="names[<?php echo esc_attr( $key ); ?>]" value="<?php echo esc_attr( $names[ $key ] ); ?>"></td>
 						</tr>
 					<?php endforeach; ?>
-					<tr>
-						<th><label for="kt-name-booking"><?php esc_html_e( 'Booking', 'kate-and-toms-get-in-touch' ); ?></label></th>
-						<td><input class="regular-text" id="kt-name-booking" name="names[booking]" value="<?php echo esc_attr( $names['booking'] ); ?>"></td>
-					</tr>
 				</table>
 				<?php submit_button( __( 'Save names', 'kate-and-toms-get-in-touch' ), 'secondary' ); ?>
 			</form>
@@ -383,7 +364,7 @@ class Kate_And_Toms_Enquiries_Admin {
 			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'kate-and-toms-get-in-touch' ) );
 		}
 
-		$allowed = array_merge( array_keys( Kate_And_Toms_Enquiry_Log::sources() ), array( 'booking' ) );
+		$allowed = array_keys( Kate_And_Toms_Enquiry_Log::sources() );
 		$posted  = isset( $_POST['names'] ) && is_array( $_POST['names'] ) ? wp_unslash( $_POST['names'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitised per key below.
 		$names   = array();
 		foreach ( $allowed as $key ) {
@@ -404,12 +385,11 @@ class Kate_And_Toms_Enquiries_Admin {
 			wp_die( esc_html__( 'Sorry, you are not allowed to export enquiries.', 'kate-and-toms-get-in-touch' ) );
 		}
 
-		$type     = ( isset( $_POST['type'] ) && 'booking' === $_POST['type'] ) ? 'booking' : 'enquiry';
 		$from     = isset( $_POST['from'] ) ? sanitize_text_field( wp_unslash( $_POST['from'] ) ) : '';
 		$to       = isset( $_POST['to'] ) ? sanitize_text_field( wp_unslash( $_POST['to'] ) ) : '';
 		$only_new = ! empty( $_POST['only_new'] );
 
-		$result = Kate_And_Toms_Enquiry_Log::conversion_rows( $type, $from, $to, $only_new );
+		$result = Kate_And_Toms_Enquiry_Log::conversion_rows( $from, $to, $only_new );
 
 		if ( empty( $result['rows'] ) ) {
 			wp_safe_redirect(
@@ -424,9 +404,9 @@ class Kate_And_Toms_Enquiries_Admin {
 			exit;
 		}
 
-		Kate_And_Toms_Enquiry_Log::mark_exported( $type, $result['ids'] );
+		Kate_And_Toms_Enquiry_Log::mark_exported( $result['ids'] );
 
-		$filename = sprintf( 'google-ads-%1$s-conversions-%2$s.csv', $type, wp_date( 'Y-m-d-His' ) );
+		$filename = sprintf( 'google-ads-enquiry-conversions-%s.csv', wp_date( 'Y-m-d-His' ) );
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename="' . $filename . '"' );
@@ -451,7 +431,7 @@ class Kate_And_Toms_Enquiries_Admin {
 
 		$messages = array(
 			'saved'          => array( 'success', __( 'Enquiry saved.', 'kate-and-toms-get-in-touch' ) ),
-			'saved_no_value' => array( 'warning', __( 'Saved. This enquiry is marked booked but has no booking value, so it will upload to Google Ads with a value of £0.', 'kate-and-toms-get-in-touch' ) ),
+			'saved_no_value' => array( 'warning', __( 'Saved. This enquiry is marked booked but has no booking value yet.', 'kate-and-toms-get-in-touch' ) ),
 			'names_saved'    => array( 'success', __( 'Conversion names saved.', 'kate-and-toms-get-in-touch' ) ),
 			'export_empty'   => array( 'info', __( 'Nothing to export for that selection.', 'kate-and-toms-get-in-touch' ) ),
 		);

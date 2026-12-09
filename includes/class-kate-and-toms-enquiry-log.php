@@ -46,14 +46,14 @@ class Kate_And_Toms_Enquiry_Log {
 	/**
 	 * Google Ads conversion action names, editable on the Export screen.
 	 *
-	 * Keys are the route keys plus 'booking'.
+	 * One per form (route key => name). Bookings are recorded in the Enquiries
+	 * screen for the team's own use and aren't uploaded to Google Ads.
 	 *
 	 * @return array
 	 */
 	public static function conversion_names() {
-		$defaults            = self::sources();
-		$defaults['booking'] = __( 'Booking', 'kate-and-toms-get-in-touch' );
-		$saved               = get_option( self::NAMES_OPTION, array() );
+		$defaults = self::sources();
+		$saved    = get_option( self::NAMES_OPTION, array() );
 
 		return wp_parse_args( is_array( $saved ) ? array_filter( $saved ) : array(), $defaults );
 	}
@@ -100,7 +100,6 @@ class Kate_And_Toms_Enquiry_Log {
 			booked_at datetime DEFAULT NULL,
 			notes text NULL,
 			enquiry_exported_at datetime DEFAULT NULL,
-			booking_exported_at datetime DEFAULT NULL,
 			PRIMARY KEY  (id),
 			KEY created_at (created_at),
 			KEY status (status),
@@ -278,28 +277,23 @@ class Kate_And_Toms_Enquiry_Log {
 	/**
 	 * Rows for a Google Ads offline conversion upload.
 	 *
-	 * Enquiry conversions are timed at the enquiry; booking conversions at the
-	 * booked date, with the booking value. Rows Google would reject (conversion
+	 * One row per enquiry that came from an ad, timed at the enquiry and named
+	 * after the form it came through. Rows Google would reject (conversion
 	 * before the click, or more than 90 days after it) are returned in 'skipped'.
 	 *
-	 * @param string $type          'enquiry' or 'booking'.
 	 * @param string $from          UK date Y-m-d or ''.
 	 * @param string $to            UK date Y-m-d or ''.
-	 * @param bool   $only_new      Skip rows already exported for this type.
+	 * @param bool   $only_new      Skip rows already exported.
 	 * @return array { rows: array, ids: int[], skipped: int }
 	 */
-	public static function conversion_rows( $type, $from, $to, $only_new ) {
+	public static function conversion_rows( $from, $to, $only_new ) {
 		global $wpdb;
-		$table     = self::table();
-		$time_col  = 'booking' === $type ? 'booked_at' : 'created_at';
-		$stamp_col = 'booking' === $type ? 'booking_exported_at' : 'enquiry_exported_at';
+		$table    = self::table();
+		$time_col = 'created_at';
 
-		$where = array( "click_id <> ''", "{$time_col} IS NOT NULL" );
-		if ( 'booking' === $type ) {
-			$where[] = "status = 'booked'";
-		}
+		$where = array( "click_id <> ''" );
 		if ( $only_new ) {
-			$where[] = "{$stamp_col} IS NULL";
+			$where[] = 'enquiry_exported_at IS NULL';
 		}
 		$from = $from ? self::uk_date_to_utc( $from, '00:00:00' ) : '';
 		$to   = $to ? self::uk_date_to_utc( $to, '23:59:59' ) : '';
@@ -330,9 +324,9 @@ class Kate_And_Toms_Enquiry_Log {
 				'Google Click ID'     => 'gclid' === $record['click_id_type'] ? $record['click_id'] : '',
 				'GBRAID'              => 'gbraid' === $record['click_id_type'] ? $record['click_id'] : '',
 				'WBRAID'              => 'wbraid' === $record['click_id_type'] ? $record['click_id'] : '',
-				'Conversion Name'     => 'booking' === $type ? $names['booking'] : $names[ $record['source'] ],
+				'Conversion Name'     => $names[ $record['source'] ],
 				'Conversion Time'     => self::google_time( $record[ $time_col ] ),
-				'Conversion Value'    => 'booking' === $type ? number_format( (float) $record['booking_value'], 2, '.', '' ) : '',
+				'Conversion Value'    => '',
 				'Conversion Currency' => 'GBP',
 				'Order ID'            => '' !== $record['ipro_enquiry_id'] ? $record['ipro_enquiry_id'] : 'KT' . $record['id'],
 				// Click IDs are only stored after advertisement consent.
@@ -352,19 +346,17 @@ class Kate_And_Toms_Enquiry_Log {
 	/**
 	 * Mark rows as exported.
 	 *
-	 * @param string $type 'enquiry' or 'booking'.
-	 * @param int[]  $ids  Row ids.
+	 * @param int[] $ids Row ids.
 	 */
-	public static function mark_exported( $type, $ids ) {
+	public static function mark_exported( $ids ) {
 		if ( empty( $ids ) ) {
 			return;
 		}
 		global $wpdb;
 		$table        = self::table();
-		$stamp_col    = 'booking' === $type ? 'booking_exported_at' : 'enquiry_exported_at';
 		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET {$stamp_col} = %s WHERE id IN ({$placeholders})", array_merge( array( current_time( 'mysql', true ) ), $ids ) ) );
+		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET enquiry_exported_at = %s WHERE id IN ({$placeholders})", array_merge( array( current_time( 'mysql', true ) ), $ids ) ) );
 	}
 
 	/**
