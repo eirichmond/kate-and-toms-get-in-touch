@@ -17,10 +17,13 @@ class Kate_And_Toms_Enquiries_Admin {
 	/**
 	 * Capability needed to see and edit enquiries.
 	 *
+	 * Administrators only by default, because the log holds names and email
+	 * addresses. Use the 'kt_enquiries_capability' filter to open it up.
+	 *
 	 * @return string
 	 */
 	public static function capability() {
-		return apply_filters( 'kt_enquiries_capability', 'edit_others_posts' );
+		return apply_filters( 'kt_enquiries_capability', 'manage_options' );
 	}
 
 	/**
