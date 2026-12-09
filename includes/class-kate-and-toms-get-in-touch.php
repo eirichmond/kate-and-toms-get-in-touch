@@ -169,6 +169,7 @@ class Kate_And_Toms_Get_In_Touch {
 		$this->loader->add_action( 'admin_menu', $enquiries_admin, 'add_menu' );
 		$this->loader->add_action( 'admin_post_kt_enquiry_save', $enquiries_admin, 'handle_save' );
 		$this->loader->add_action( 'admin_post_kt_enquiries_export', $enquiries_admin, 'handle_export' );
+		$this->loader->add_action( 'admin_post_kt_enquiries_table_export', $enquiries_admin, 'handle_table_export' );
 		$this->loader->add_action( 'admin_post_kt_enquiries_names', $enquiries_admin, 'handle_names' );
 
 	}

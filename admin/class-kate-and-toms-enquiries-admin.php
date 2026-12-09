@@ -96,6 +96,7 @@ class Kate_And_Toms_Enquiries_Admin {
 		?>
 		<div class="wrap">
 			<h1 class="wp-heading-inline"><?php esc_html_e( 'Enquiries', 'kate-and-toms-get-in-touch' ); ?></h1>
+			<a class="page-title-action" href="<?php echo esc_url( $this->table_export_url() ); ?>"><?php esc_html_e( 'Download CSV', 'kate-and-toms-get-in-touch' ); ?></a>
 			<a class="page-title-action" href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::EXPORT_SLUG ) ); ?>"><?php esc_html_e( 'Export for Google Ads', 'kate-and-toms-get-in-touch' ); ?></a>
 			<hr class="wp-header-end">
 			<?php $this->maybe_notice(); ?>
@@ -418,6 +419,92 @@ class Kate_And_Toms_Enquiries_Admin {
 		}
 		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 		exit;
+	}
+
+	/**
+	 * Link to download the enquiries table as a CSV, carrying the current filters.
+	 *
+	 * @return string
+	 */
+	private function table_export_url() {
+		$args           = array_filter( $this->filters(), 'strlen' );
+		$args['action'] = 'kt_enquiries_table_export';
+		return wp_nonce_url( add_query_arg( $args, admin_url( 'admin-post.php' ) ), 'kt_enquiries_table_export' );
+	}
+
+	/**
+	 * Stream the enquiries table (current filters) as a CSV for the team.
+	 * Includes names and email addresses, so it never goes to Google.
+	 * Hooked to admin_post_kt_enquiries_table_export.
+	 */
+	public function handle_table_export() {
+		check_admin_referer( 'kt_enquiries_table_export' );
+		if ( ! current_user_can( self::capability() ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to export enquiries.', 'kate-and-toms-get-in-touch' ) );
+		}
+
+		$records  = Kate_And_Toms_Enquiry_Log::all( $this->filters() );
+		$sources  = Kate_And_Toms_Enquiry_Log::sources();
+		$statuses = Kate_And_Toms_Enquiry_Log::statuses();
+
+		$filename = sprintf( 'kt-enquiries-%s.csv', wp_date( 'Y-m-d-His' ) );
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="' . $filename . '"' );
+
+		$out = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+		fwrite( $out, "\xEF\xBB\xBF" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- BOM so Excel reads £ and accents correctly.
+		fputcsv(
+			$out,
+			array(
+				__( 'Date (UK)', 'kate-and-toms-get-in-touch' ),
+				__( 'Form', 'kate-and-toms-get-in-touch' ),
+				__( 'House', 'kate-and-toms-get-in-touch' ),
+				__( 'First name', 'kate-and-toms-get-in-touch' ),
+				__( 'Last name', 'kate-and-toms-get-in-touch' ),
+				__( 'Email', 'kate-and-toms-get-in-touch' ),
+				__( 'iPro enquiry ID', 'kate-and-toms-get-in-touch' ),
+				__( 'Click ID type', 'kate-and-toms-get-in-touch' ),
+				__( 'Click ID', 'kate-and-toms-get-in-touch' ),
+				__( 'Ad clicked (UK)', 'kate-and-toms-get-in-touch' ),
+				__( 'Status', 'kate-and-toms-get-in-touch' ),
+				__( 'Booking value (GBP)', 'kate-and-toms-get-in-touch' ),
+				__( 'Booked (UK)', 'kate-and-toms-get-in-touch' ),
+				__( 'Notes', 'kate-and-toms-get-in-touch' ),
+			)
+		);
+		foreach ( $records as $record ) {
+			$row = array(
+				Kate_And_Toms_Enquiry_Log::uk_time( $record['created_at'], 'Y-m-d H:i' ),
+				$sources[ $record['source'] ] ?? $record['source'],
+				$record['house_name'],
+				$record['first_name'],
+				$record['last_name'],
+				$record['email'],
+				$record['ipro_enquiry_id'],
+				$record['click_id_type'],
+				$record['click_id'],
+				Kate_And_Toms_Enquiry_Log::uk_time( $record['clicked_at'], 'Y-m-d H:i' ),
+				$statuses[ $record['status'] ] ?? $record['status'],
+				null === $record['booking_value'] ? '' : number_format( (float) $record['booking_value'], 2, '.', '' ),
+				Kate_And_Toms_Enquiry_Log::uk_time( $record['booked_at'], 'Y-m-d H:i' ),
+				$record['notes'],
+			);
+			fputcsv( $out, array_map( array( __CLASS__, 'csv_safe' ), $row ) );
+		}
+		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		exit;
+	}
+
+	/**
+	 * Stop a spreadsheet treating visitor-typed text as a formula.
+	 *
+	 * @param string|null $value Cell value.
+	 * @return string
+	 */
+	public static function csv_safe( $value ) {
+		$value = (string) $value;
+		return ( '' !== $value && in_array( $value[0], array( '=', '+', '-', '@', "\t", "\r" ), true ) ) ? "'" . $value : $value;
 	}
 
 	/**

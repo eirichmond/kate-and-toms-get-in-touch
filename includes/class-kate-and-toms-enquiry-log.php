@@ -246,6 +246,20 @@ class Kate_And_Toms_Enquiry_Log {
 	}
 
 	/**
+	 * Every enquiry matching the list filters, newest first, for the team's CSV.
+	 *
+	 * @param array $filters Same keys as where().
+	 * @return array[]
+	 */
+	public static function all( $filters ) {
+		global $wpdb;
+		$table = self::table();
+		$where = self::where( $filters );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where is built with prepare() in where().
+		return $wpdb->get_results( "SELECT * FROM {$table} {$where} ORDER BY created_at DESC, id DESC", ARRAY_A );
+	}
+
+	/**
 	 * Share of enquiries with a click ID, per route, over the last N days.
 	 *
 	 * @param int $days Window in days.
