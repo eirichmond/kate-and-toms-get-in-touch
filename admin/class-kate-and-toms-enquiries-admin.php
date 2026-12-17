@@ -310,7 +310,7 @@ class Kate_And_Toms_Enquiries_Admin {
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Export for Google Ads', 'kate-and-toms-get-in-touch' ); ?></h1>
 			<?php $this->maybe_notice(); ?>
-			<p><?php esc_html_e( 'Downloads a CSV in Google\'s offline conversion format, ready to upload in Google Ads (Goals > Conversions > Uploads). Only enquiries with a Google Ads click are included. Times are UK time with the GMT/BST offset, and the iPro enquiry ID is used as the order ID so uploading the same row twice doesn\'t double count.', 'kate-and-toms-get-in-touch' ); ?></p>
+			<p><?php esc_html_e( 'Downloads a CSV in Google\'s offline conversion format, ready to upload in Google Ads (Goals > Conversions > Uploads). Only enquiries with a Google Ads click are included. Times are UK time with the GMT/BST offset, and the iPro enquiry ID is used as the order ID so uploading the same row twice doesn\'t double count. Enquiries already marked booked include their booking value; Google keeps the first upload of each enquiry, so a value added after it has been exported won\'t reach Google.', 'kate-and-toms-get-in-touch' ); ?></p>
 
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="kt_enquiries_export">

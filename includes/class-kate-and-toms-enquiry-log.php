@@ -292,7 +292,8 @@ class Kate_And_Toms_Enquiry_Log {
 	 * Rows for a Google Ads offline conversion upload.
 	 *
 	 * One row per enquiry that came from an ad, timed at the enquiry and named
-	 * after the form it came through. Rows Google would reject (conversion
+	 * after the form it came through. An enquiry already marked booked with a
+	 * booking value carries that value. Rows Google would reject (conversion
 	 * before the click, or more than 90 days after it) are returned in 'skipped'.
 	 *
 	 * @param string $from          UK date Y-m-d or ''.
@@ -340,7 +341,7 @@ class Kate_And_Toms_Enquiry_Log {
 				'WBRAID'              => 'wbraid' === $record['click_id_type'] ? $record['click_id'] : '',
 				'Conversion Name'     => $names[ $record['source'] ],
 				'Conversion Time'     => self::google_time( $record[ $time_col ] ),
-				'Conversion Value'    => '',
+				'Conversion Value'    => ( 'booked' === $record['status'] && null !== $record['booking_value'] ) ? number_format( (float) $record['booking_value'], 2, '.', '' ) : '',
 				'Conversion Currency' => 'GBP',
 				'Order ID'            => '' !== $record['ipro_enquiry_id'] ? $record['ipro_enquiry_id'] : 'KT' . $record['id'],
 				// Click IDs are only stored after advertisement consent.
