@@ -122,6 +122,14 @@ class Kate_And_Toms_Get_In_Touch {
 		 */
 		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'public/class-kate-and-toms-get-in-touch-public.php';
 
+		/**
+		 * Google Ads click ID capture and the enquiries log (#517).
+		 */
+		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'includes/class-kate-and-toms-click-ids.php';
+		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'includes/class-kate-and-toms-enquiry-log.php';
+		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'admin/class-kate-and-toms-enquiries-list-table.php';
+		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'admin/class-kate-and-toms-enquiries-admin.php';
+
 		$this->loader = new Kate_And_Toms_Get_In_Touch_Loader();
 
 	}
@@ -157,6 +165,13 @@ class Kate_And_Toms_Get_In_Touch {
 		$this->loader->add_action( 'admin_enqueue_scripts', $plugin_admin, 'enqueue_styles' );
 		$this->loader->add_action( 'admin_enqueue_scripts', $plugin_admin, 'enqueue_scripts' );
 
+		$enquiries_admin = new Kate_And_Toms_Enquiries_Admin();
+		$this->loader->add_action( 'admin_menu', $enquiries_admin, 'add_menu' );
+		$this->loader->add_action( 'admin_post_kt_enquiry_save', $enquiries_admin, 'handle_save' );
+		$this->loader->add_action( 'admin_post_kt_enquiries_export', $enquiries_admin, 'handle_export' );
+		$this->loader->add_action( 'admin_post_kt_enquiries_table_export', $enquiries_admin, 'handle_table_export' );
+		$this->loader->add_action( 'admin_post_kt_enquiries_names', $enquiries_admin, 'handle_names' );
+
 	}
 
 	/**
@@ -184,6 +199,15 @@ class Kate_And_Toms_Get_In_Touch {
 		$this->loader->add_action( 'kateandtoms_book_now', $plugin_public, 'kateandtoms_book_now_callback' );
 		$this->loader->add_action( 'kateandtoms_get_in_touch_partners', $plugin_public, 'kateandtoms_get_in_touch_partners_callback' );
 		$this->loader->add_action( 'kateandtoms_process_booking_post', $plugin_public, 'kateandtoms_process_booking_post_callback', 10, 1 );
+
+		// Google Ads click IDs and the enquiries log (#517). Book now (kate-toms-core)
+		// fires the same filter and action, so all three routes are recorded here.
+		$this->loader->add_action( 'wp_enqueue_scripts', $plugin_public, 'enqueue_click_id_script' );
+		$this->loader->add_filter( 'kateandtoms_enquiry_comments', 'Kate_And_Toms_Click_Ids', 'append_to_comments' );
+		$this->loader->add_action( 'kateandtoms_enquiry_submitted', 'Kate_And_Toms_Enquiry_Log', 'record', 10, 3 );
+		$this->loader->add_action( 'plugins_loaded', 'Kate_And_Toms_Enquiry_Log', 'maybe_install' );
+		$this->loader->add_action( 'init', 'Kate_And_Toms_Enquiry_Log', 'schedule_purge' );
+		$this->loader->add_action( Kate_And_Toms_Enquiry_Log::PURGE_HOOK, 'Kate_And_Toms_Enquiry_Log', 'purge' );
 
 	}
 

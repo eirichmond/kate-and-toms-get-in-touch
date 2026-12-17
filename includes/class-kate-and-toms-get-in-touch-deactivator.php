@@ -31,6 +31,9 @@ class Kate_And_Toms_Get_In_Touch_Deactivator {
 	 */
 	public static function deactivate() {
 
+		// Stop the enquiries retention purge (#517). Data is kept.
+		wp_clear_scheduled_hook( 'kt_enquiries_purge' );
+
 	}
 
 }

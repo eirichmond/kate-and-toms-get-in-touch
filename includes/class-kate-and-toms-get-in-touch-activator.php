@@ -31,6 +31,9 @@ class Kate_And_Toms_Get_In_Touch_Activator {
 	 */
 	public static function activate() {
 
+		require_once plugin_dir_path( __FILE__ ) . 'class-kate-and-toms-enquiry-log.php';
+		Kate_And_Toms_Enquiry_Log::maybe_install();
+
 		$kate_and_toms_get_in_touch_config = array(
 			'public_pages' => array(
 				array(
